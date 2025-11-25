@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Administración - Abasto Ya</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    #tabla-ususarios th,
+    #tabla-usuarios td {
+      padding: 6px 10px;
+    }
+
+    #tabla-usuarios th:first-child,
+    #tabla-usuarios td:first-child {
+      padding-right: 5px;
+      width: 120px;
+    }
+
+    body {
+
+      font-family: 'Poppins', sans-serif;
+      background-color: #F1F8E9;
+    }
+
+    .container-fluid {
+      margin-top: 20px;
+    }
+
+    .sidebar {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .content {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .btn-custom-salir {
+      background-color: #ce1f1f;
+      border-color: #ce1f1f;
+      color: white;
+      padding: 12px 25px;
+      font-size: 1.1rem;
+      margin-right: 10px;
+      transition: all 0.3s ease;
+    }
+
+    .btn-custom-abastoya {
+      background-color: #7CB342;
+      border-color: #7CB342;
+      color: white;
+      padding: 12px 25px;
+      font-size: 1.1rem;
+      margin-right: 10px;
+      transition: all 0.3s ease;
+    }
+
+    .btn-custom-salir:hover {
+      background-color: #981717;
+      border-color: #981717;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container-fluid">
+    <div class="row">
+      <!-- LISTADO DE USUARIOS -->
+      <div class="col-md-7 sidebar" id="titulo">
+        <h4></h4>
+        <div class="d-flex mb-3 gap-2" id="barra-superior">
+          <input type="text" id="busqueda" class="form-control" placeholder="Buscar usuario...">
+          <button class="btn btn-success" onclick="buscarUsuarios()">Buscar</button>
+          <button class="btn btn-primary" onclick="nuevoUsuario()">Nuevo Usuario</button>
+          <button class="btn btn-custom-abastoya" onclick="verAlmacenCorabastos()">Corabastos</button>
+          <a href="index.html" class="btn btn-custom-salir">Salir</a>
+        </div>
+        <table class="table table-striped">
+          <thead>
+
+          </thead>
+          <tbody id="tabla-usuarios"></tbody>
+        </table>
+      </div>
+
+
+      <!-- DETALLES DEL USUARIO / PRODUCTOS -->
+      <div class="col-md-5 content" id="contenedor-derecho">
+        <h4>📄 Información del Usuario</h4>
+        <form id="form-usuario">
+          <input type="hidden" id="id">
+
+          <div class="mb-3">
+            <label class="form-label">Usuario</label>
+            <input type="text" id="Usuario" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Nombre</label>
+            <input type="text" id="Nombre" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Tipo</label>
+            <select id="Tipo" class="form-control" required>
+              <option value="ADMIN">ADMIN</option>
+              <option value="CLIENTE">CLIENTE</option>
+              <option value="PROVEEDOR">PROVEEDOR</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Cédula/NIT</label>
+            <input type="text" id="Id_usuario" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Teléfono</label>
+            <input type="text" id="Telefono" class="form-control">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Dirección</label>
+            <input type="text" id="Direccion" class="form-control">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" id="Email" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Contraseña</label>
+            <input type="password" id="Password" class="form-control" required>
+          </div>
+
+          <div id="acciones-form" class="d-flex gap-2"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:3001/api/usuarios";
+    const API_PRODUCTOS = "http://localhost:3008/api/productos";
+    const API_PRODUCTOS_PROVEEDOR = "http://localhost:3008/api/productos_proveedor";
+    const API_PAGOS = "http://localhost:3004/pagos";
+    const API_CONTRATOS = "http://localhost:3002/contratos";
+    const log = JSON.parse(localStorage.getItem("usuario"));
+    const usuario = log;
+    console.log("Usuario al cargar:", usuario);
+
+    // Cargar lista al iniciar
+    document.addEventListener("DOMContentLoaded", cargarUsuarios);
+
+    async function cargarUsuarios() {
+      try {
+        const res = await fetch(API_URL);
+        const usuarios = await res.json();
+        mostrarUsuarios(usuarios);
+        llenarFormulario(1, false, false); // Limpiar formulario
+      } catch (error) {
+        console.error("Error cargando usuarios:", error);
+      }
+    }
+
+    function mostrarUsuarios(usuarios) {
+
+
+      document.getElementById("barra-superior").innerHTML = `
+        <h4> Lista de Usuarios</h4>
+          <input type="text" id="busqueda" class="form-control" placeholder="Buscar Usuario...">
+          <button class="btn btn-success" onclick="buscarUsuarios()">Buscar</button>
+          <button class="btn btn-primary" onclick="nuevoUsuario()">Nuevo Usuario</button>
+          <button class="btn btn-custom-abastoya" onclick="cargarProductosCorabastos()">Corabastos</button>
+          <a href="index.html" class="btn btn-custom-salir">Salir</a>
+        </div>
+        `;
+
+
+      document.getElementById("tabla-usuarios").innerHTML = `          
+          <table class="table table-bordered">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre</th>                
+                <th>Tipo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${usuarios.slice().reverse().map(u => `
+                <tr>
+                  <td>${u.Usuario}</td>
+                  <td>${u.Nombre}</td>
+                  <td>${u.Tipo}</td>                  
+                  <td>
+                    ${u.estado}
+              <button class="btn btn-sm ${u.estado?.toLowerCase() === "disable" ? "btn-success" : "btn-danger"}" 
+                      onclick="cambiarEstado(${u.id}, '${u.estado}')">
+                ${u.estado?.toLowerCase() === "disable" ? "✅" : "❌"}
+              </button>
+                  </td>                                                                     
+                  <td>
+                    <button class="btn btn-info btn-sm" onclick="verUsuario(${u.id})">👁</button>
+                    <button class="btn btn-warning btn-sm" onclick="editarUsuario(${u.id})">✏</button>
+                    <button class="btn btn-danger btn-sm" onclick="borrarUsuario(${u.id})">🗑</button>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          
+        `;
+
+
+    }
+
+    async function verUsuario(id) {
+      const res = await fetch(`${API_URL}/${id}`);
+      const usuario = await res.json();
+      llenarFormulario(usuario, false, false);
+    }
+
+    async function editarUsuario(id) {
+      const res = await fetch(`${API_URL}/${id}`);
+      const usuario = await res.json();
+      llenarFormulario(usuario, true, false);
+    }
+
+    async function borrarUsuario(id) {
+      const res = await fetch(`${API_URL}/${id}`);
+      const usuario = await res.json();
+      llenarFormulario(usuario, false, true);
+    }
+    async function cambiarEstado(id, estado) {
+      if (estado?.toLowerCase() === "enable") {
+        if (confirm("¿Seguro que deseas desactivar este usuario?")) {
+          await fetch(`${API_URL}/${id}/desactivar`, { method: "PUT" });
+          alert("Usuario desactivado");
+          cargarUsuarios();
+        }
+      } else {
+        if (confirm("¿Seguro que deseas activar este usuario?")) {
+          await fetch(`${API_URL}/${id}/activar`, { method: "PUT" });
+          alert("Usuario activado");
+          cargarUsuarios();
+        }
+      }
+    }
+
+
+    function llenarFormulario(usuario, editable, borrado) {
+      document.getElementById("contenedor-derecho").innerHTML = `
+        <h4>📄 Información del Usuario</h4>
+        <form id="form-usuario">
+          <input type="hidden" id="id" value="${usuario.id}">
+          <div class="mb-3"><label class="form-label">Usuario</label>
+            <input type="text" id="Usuario" class="form-control" value="${usuario.Usuario}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Nombre</label>
+            <input type="text" id="Nombre" class="form-control" value="${usuario.Nombre}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Tipo</label>
+            <select id="Tipo" class="form-control" ${!editable && !borrado ? "disabled" : ""}>
+              <option value="ADMIN" ${usuario.Tipo === "ADMIN" ? "selected" : ""}>ADMIN</option>
+              <option value="CLIENTE" ${usuario.Tipo === "CLIENTE" ? "selected" : ""}>CLIENTE</option>
+              <option value="PROVEEDOR" ${usuario.Tipo === "PROVEEDOR" ? "selected" : ""}>PROVEEDOR</option>
+            </select></div>
+          <div class="mb-3"><label class="form-label">Cédula/NIT</label>
+            <input type="text" id="Id_usuario" class="form-control" value="${usuario.Id_usuario}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Teléfono</label>
+            <input type="text" id="Telefono" class="form-control" value="${usuario.Telefono}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Dirección</label>
+            <input type="text" id="Direccion" class="form-control" value="${usuario.Direccion}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Email</label>
+            <input type="email" id="Email" class="form-control" value="${usuario.Email}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div class="mb-3"><label class="form-label">Contraseña</label>
+            <input type="password" id="Password" class="form-control" value="${usuario.Password}" ${!editable && !borrado ? "disabled" : ""}></div>
+          <div id="acciones-form" class="d-flex gap-2"></div>
+        </form>
+      `;
+
+      // Botones dinámicos
+      const acciones = document.getElementById("acciones-form");
+      
+      if (editable) {
+        acciones.innerHTML = `<button type="button" class="btn btn-success" onclick="guardarCambios()">💾 Guardar</button>`;
+      } else if (borrado) {
+        acciones.innerHTML = `<button type="button" class="btn btn-danger" onclick="confirmarBorrado()">🗑 Borrar</button>`;
+      } else if (usuario.Tipo === 'PROVEEDOR') {
+        acciones.innerHTML = `<button type="button" class="btn btn-info" onclick="verAlmacen('${usuario.Id_usuario}', ${usuario.id})">Ver Almacén</button>
+                              <button type="button" class="btn btn-info" onclick="verContratos(${usuario.Id_usuario}, ${usuario.id})">Ver Contratos</button>`;
+      } else if (usuario.Tipo === 'CLIENTE') {
+        acciones.innerHTML = `<button type="button" class="btn btn-info" onclick="VerPagos('${usuario.Id_usuario}', ${usuario.id})">Ver Pagos</button>
+                               <button type="button" class="btn btn-info" onclick="verContratos(${usuario.Id_usuario}, ${usuario.id})">Ver Contratos</button>`;
+      }
+      
+    }
+
+    async function guardarCambios() {
+      const id = document.getElementById("id").value;
+      const usuario = obtenerDatosFormulario();
+
+      await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(usuario)
+      });
+
+      alert("Usuario actualizado");
+      cargarUsuarios();
+    }
+
+    async function confirmarBorrado() {
+      if (confirm("¿Seguro que deseas borrar este usuario?")) {
+        const id = document.getElementById("id").value;
+        await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+        alert("Usuario eliminado");
+        cargarUsuarios();
+      }
+    }
+
+    function obtenerDatosFormulario() {
+      return {
+        Usuario: document.getElementById("Usuario").value,
+        Nombre: document.getElementById("Nombre").value,
+        Tipo: document.getElementById("Tipo").value,
+        Id_usuario: document.getElementById("Id_usuario").value,
+        Telefono: document.getElementById("Telefono").value,
+        Direccion: document.getElementById("Direccion").value,
+        Email: document.getElementById("Email").value,
+        Password: document.getElementById("Password").value,
+      };
+    }
+
+    async function buscarUsuarios() {
+      const query = document.getElementById("busqueda").value.toLowerCase();
+      const res = await fetch(API_URL);
+      const usuarios = await res.json();
+
+      const filtrados = usuarios.filter(u =>
+        u.Usuario.toLowerCase().includes(query) ||
+        u.Nombre.toLowerCase().includes(query) ||
+        u.Email.toLowerCase().includes(query)
+      );
+
+      mostrarUsuarios(filtrados);
+    }
+
+    // ---------------- NUEVO USUARIO ----------------
+    function nuevoUsuario() {
+      document.getElementById("contenedor-derecho").innerHTML = `
+        <h4>➕ Nuevo Usuario</h4>
+        <form id="form-usuario">
+          <div class="mb-3"><label class="form-label">Usuario</label>
+            <input type="text" id="Usuario" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Nombre</label>
+            <input type="text" id="Nombre" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Tipo</label>
+            <select id="Tipo" class="form-control">
+              <option value="ADMIN">ADMIN</option>
+              <option value="CLIENTE">CLIENTE</option>
+              <option value="PROVEEDOR">PROVEEDOR</option>
+            </select></div>
+          <div class="mb-3"><label class="form-label">Cédula/NIT</label>
+            <input type="text" id="Id_usuario" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Teléfono</label>
+            <input type="text" id="Telefono" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Dirección</label>
+            <input type="text" id="Direccion" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Email</label>
+            <input type="email" id="Email" class="form-control"></div>
+          <div class="mb-3"><label class="form-label">Contraseña</label>
+            <input type="password" id="Password" class="form-control"></div>
+          <button type="button" class="btn btn-primary" onclick="crearUsuario()">Crear</button>
+        </form>
+      `;
+    }
+
+    async function crearUsuario() {
+      const usuario = obtenerDatosFormulario();
+
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(usuario)
+      });
+
+      alert("Usuario creado con éxito");
+      cargarUsuarios();
+      document.getElementById("contenedor-derecho").innerHTML = "<h4>📄 Información del Usuario</h4>";
+    }
+
+    // ---------------- VER ALMACÉN Corabastos ----------------
+    // -------------------- CARGAR PRODUCTOS Corabastos --------------------
+    async function cargarProductosCorabastos() {
+      const res = await fetch(API_PRODUCTOS);
+      const productos = await res.json();
+      mostrarProductosCorabastos(productos);
+
+    }
+
+    // -------------------- MOSTRAR PRODUCTOS Corabastos --------------------
+
+    async function mostrarProductosCorabastos(productos) {
+      try {
+
+
+        const formatCurrency = (number) => {
+          return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(number);
+        };
+        document.getElementById("barra-superior").innerHTML = `
+          <h4> Productos Corabastos </h4>
+          <input type="text" id="busqueda" class="form-control" placeholder="Buscar producto...">
+          <button class="btn btn-success" onclick="buscarProductosCorabastos()">Buscar</button>
+          <button class="btn btn-primary" onclick="nuevoProductoCorabastos()">Nuevo Producto</button>
+          <button class="btn btn-custom-abastoya" onclick="cargarUsuarios()">Usuarios</button>
+          <a href="index.html" class="btn btn-custom-salir">Salir</a>
+        </div>
+        `;
+
+        document.getElementById("tabla-usuarios").innerHTML = `         
+          <table class="table table-bordered">
+            <thead>
+              <tr>
+                <th>Categoría</th>
+                <th>Nombre</th>                
+                <th>Presentación</th>
+                <th>Cantidad</th>
+                <th>Unidad De Medida</th>                
+                <th>Precio Por Unidad ($)</th>                
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${productos.slice().reverse().map(p => `
+                <tr>
+                  <td>${p.Categoria}</td>
+                  <td>${p.Nombre}</td>                 
+                  <td>${p.Presentacion}</td>
+                  <td>${p.Cantidad}</td>
+                  <td>${p.Unidad_de_medida}</td>
+                  <td>$${formatCurrency(p.Precio_por_unidad)}</td>
+
+                  <td>
+                    <button class="btn btn-info btn-sm" onclick="verProductoCorabastos(${p.id})">👁</button>
+                    <button class="btn btn-warning btn-sm" onclick="editarProductoCorabastos(${p.id})">✏</button>
+                    <button class="btn btn-danger btn-sm" onclick="borrarProductoCorabastos(${p.id})">🗑</button>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          <button class="btn btn-secondary" onclick="cargarProductosCorabastos()">🔙 Volver</button>
+        `;
+      } catch (error) {
+        console.error("Error cargando productos:", error);
+      }
+    }
+    // ---------------- VER PRODUCTO Corabastos ----------------
+    async function verProductoCorabastos(id) {
+      try {
+        const res = await fetch(`${API_PRODUCTOS}/buscar/${id}`);
+        const producto = await res.json();
+        console.log("Producto recibido:", producto);
+        llenarFormularioProductoCorabastos(
+          Array.isArray(producto) ? producto[0] : producto,
+          false,
+          false
+        );
+      } catch (error) {
+        console.error("Error cargando producto:", error);
+      }
+    }
+
+    // ---------------- EDITAR PRODUCTO Corabastos----------------
+    async function editarProductoCorabastos(id) {
+      const res = await fetch(`${API_PRODUCTOS}/buscar/${id}`);
+      const producto = await res.json();
+      llenarFormularioProductoCorabastos(
+        Array.isArray(producto) ? producto[0] : producto,
+        true,
+        false);
+    }
+
+    // ---------------- BORRAR PRODUCTO Corabastos----------------
+    async function borrarProductoCorabastos(id) {
+      const res = await fetch(`${API_PRODUCTOS}/buscar/${id}`);
+      const producto = await res.json();
+      llenarFormularioProductoCorabastos(
+        Array.isArray(producto) ? producto[0] : producto,
+        false,
+        true);
+    }
+
+    //---------------- Formulario producto Corabastos ----------------
+    function llenarFormularioProductoCorabastos(producto, editable, borrado) {
+      // Función auxiliar para el select de variación
+      function selectVariacion(valor, editable) {
+        return `
+      <select id="Variacion_precio_dia_anterior" class="form-select" ${!editable && !borrado ? "disabled" : ""}>
+        <option value="" disabled ${!valor ? "selected" : ""}>Seleccione una opción...</option>
+        <option value="Estable" ${valor === "Estable" ? "selected" : ""}>Estable</option>
+        <option value="Subio" ${valor === "Subio" ? "selected" : ""}>Subió</option>
+        <option value="Bajo" ${valor === "Bajo" ? "selected" : ""}>Bajó</option>
+      </select>
+    `;
+      }
+
+      // Función auxiliar para el select de categoría
+      function selectCategoria(valor, editable) {
+        const categorias = [
+          "POLLO", "PESCADOS Y MARISCOS", "GRANOS Y PROCESADOS", "PLATANOS",
+          "TUBERCULOS", "FRUTAS", "HORTALIZAS", "CARNICOS", "HUEVOS", "LACTEOS"
+        ];
+        return `
+      <select id="Categoria" class="form-select" ${!editable && !borrado ? "disabled" : ""}>
+        <option value="" disabled ${!valor ? "selected" : ""}>Seleccione una categoría...</option>
+        ${categorias.map(c => `<option value="${c}" ${valor === c ? "selected" : ""}>${c}</option>`).join("")}
+      </select>
+    `;
+      }
+
+      document.getElementById("contenedor-derecho").innerHTML = `
+    <h4>📄 Información del Producto</h4>
+    <form id="form-producto">
+      <input type="hidden" id="id" value="${producto.id}">
+      
+      <div class="mb-3"><label class="form-label">Nombre</label>
+        <input type="text" id="Nombre" class="form-control" value="${producto.Nombre}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Presentación</label>
+        <input type="text" id="Presentacion" class="form-control" value="${producto.Presentacion}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Cantidad</label>
+        <input type="number" id="Cantidad" class="form-control" value="${producto.Cantidad}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Unidad de Medida</label>
+        <input type="text" id="Unidad_de_medida" class="form-control" value="${producto.Unidad_de_medida}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Precio Extra</label>
+        <input type="number" id="Precio_con_calidad_extra" class="form-control" value="${producto.Precio_con_calidad_extra}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Precio Primera</label>
+        <input type="number" id="Precio_con_calidad_primera" class="form-control" value="${producto.Precio_con_calidad_primera}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Precio por Unidad</label>
+        <input type="number" id="Precio_por_unidad" class="form-control" value="${producto.Precio_por_unidad}" ${!editable && !borrado ? "disabled" : ""}></div>
+      
+      <div class="mb-3"><label class="form-label">Variación</label>
+        ${selectVariacion(producto.Variacion_precio_dia_anterior, editable)}
+      </div>
+      
+      <div class="mb-3"><label class="form-label">Categoría</label>
+        ${selectCategoria(producto.Categoria, editable)}
+      </div>
+      
+      <div id="acciones-form" class="d-flex gap-2"></div>
+    </form>
+  `;
+
+      // Botones dinámicos
+
+      const acciones = document.getElementById("acciones-form");
+
+      if (editable) {
+        acciones.innerHTML = `<button type="button" class="btn btn-success" onclick="guardarCambiosProductoCorabastos()">💾 Guardar</button>`;
+      } else if (borrado) {
+        acciones.innerHTML = `<button type="button" class="btn btn-danger" onclick="confirmarBorradoProductoCorabastos()">🗑 Borrar</button>`;
+      }
+    }
+
+    // ---------------- GUARDAR CAMBIOS PRODUCTO Corabastos ----------------
+    async function guardarCambiosProductoCorabastos() {
+      const id = document.getElementById("id").value;
+      const producto = obtenerDatosFormularioProductoCorabastos();
+
+      await fetch(`${API_PRODUCTOS}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(producto)
+      });
+
+      alert("Producto actualizado");
+      cargarProductosCorabastos();
+    }
+
+    async function confirmarBorradoProductoCorabastos() {
+      if (confirm("¿Seguro que deseas borrar este producto?")) {
+        const id = document.getElementById("id").value;
+        await fetch(`${API_PRODUCTOS}/${id}`, { method: "DELETE" });
+        alert("Producto eliminado");
+        cargarProductosCorabastos();
+      }
+    }
+
+    // ----------------- Crear nuevo producto Corabastos -----------------
+    function nuevoProductoCorabastos() {
+      document.getElementById("contenedor-derecho").innerHTML = `
+    <h4>Nuevo Producto</h4>
+    <form id="form-producto">
+      <div class="mb-3"><label class="form-label">Nombre</label>
+        <input type="text" id="Nombre" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Presentación</label>
+        <input type="text" id="Presentacion" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Cantidad</label>
+        <input type="number" id="Cantidad" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Unidad de Medida</label>
+        <input type="text" id="Unidad_de_medida" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Precio Extra</label>
+        <input type="number" id="Precio_con_calidad_extra" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Precio Primera</label>
+        <input type="number" id="Precio_con_calidad_primera" class="form-control"></div>
+      <div class="mb-3"><label class="form-label">Precio por Unidad</label>
+        <input type="number" id="Precio_por_unidad" class="form-control"></div>
+      <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="Variacion_precio_dia_anterior" class="form-label">Variación Precio Día Anterior</label>
+                                <select class="form-select" id="Variacion_precio_dia_anterior" required>
+                                    <option value="" disabled selected>Seleccione una opción...</option>
+                                    <option value="Estable">Estable</option>
+                                    <option value="Subio">Subió</option>
+                                    <option value="Bajo">Bajó</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="Categoria" class="form-label">Categoría</label>
+                                <select class="form-select" id="Categoria" required>
+                                    <option value="" disabled selected>Seleccione una categoría...</option>
+                                    <option value="POLLO">POLLO</option>
+                                    <option value="PESCADOS Y MARISCOS">PESCADOS Y MARISCOS</option>
+                                    <option value="GRANOS Y PROCESADOS">GRANOS Y PROCESADOS</option>
+                                    <option value="PLATANOS">PLATANOS</option>
+                                    <option value="TUBERCULOS">TUBERCULOS</option>
+                                    <option value="FRUTAS">FRUTAS</option>
+                                    <option value="HORTALIZAS">HORTALIZAS</option>
+                                    <option value="CARNICOS">CARNICOS</option>
+                                    <option value="HUEVOS">HUEVOS</option>
+                                    <option value="LACTEOS">LACTEOS</option>
+                                </select>
+                            </div>
+                        </div>
+      <button type="button" class="btn btn-primary" onclick="crearProductoCorabastos()">Crear</button>
+    </form>
+  `;
+    }
+
+    async function crearProductoCorabastos() {
+      const producto = obtenerDatosFormularioProductoCorabastos();
+
+      await fetch(API_PRODUCTOS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(producto)
+      });
+
+      alert("Producto creado con éxito");
+      cargarProductosCorabastos();
+      document.getElementById("contenedor-derecho").innerHTML = "<h4>📄 Información del Producto</h4>";
+    }
+
+    // ---------------- Obtener datos del formulario Corabastos ----------------
+    function obtenerDatosFormularioProductoCorabastos() {
+      return {
+        Nombre: document.getElementById("Nombre").value,
+        Presentacion: document.getElementById("Presentacion").value,
+        Cantidad: parseInt(document.getElementById("Cantidad").value),
+        Unidad_de_medida: document.getElementById("Unidad_de_medida").value,
+        Precio_con_calidad_extra: parseFloat(document.getElementById("Precio_con_calidad_extra").value),
+        Precio_con_calidad_primera: parseFloat(document.getElementById("Precio_con_calidad_primera").value),
+        Precio_por_unidad: parseFloat(document.getElementById("Precio_por_unidad").value),
+        Variacion_precio_dia_anterior: document.getElementById("Variacion_precio_dia_anterior").value,
+        Categoria: document.getElementById("Categoria").value
+      };
+    }
+
+    // -------------------- BUSCAR --------------------
+    async function buscarProductosCorabastos() {
+      const query = document.getElementById("busqueda").value.toLowerCase();
+      const res = await fetch(`${API_PRODUCTOS}/buscar/${query}`);
+      const filtrados = await res.json();
+
+
+
+      mostrarProductosCorabastos(filtrados);
+    }
+
+
+
+
+    // ---------------- VER ALMACÉN PROVEEDOR ----------------
+    async function verAlmacen(idUsuarioProveedor, usuarioId) {
+      try {
+        const res = await fetch(`${API_PRODUCTOS_PROVEEDOR}/proveedor/${idUsuarioProveedor}`);
+        const usuario = await fetch(`${API_URL}/${usuarioId}`);
+        const user = await usuario.json();
+
+        if (!res.ok) {
+          // Aquí entran errores como el 404 del backend
+          if (res.status === 404) {
+            document.getElementById("contenedor-derecho").innerHTML = `
+          <h4> Productos ${user.Nombre} </h4>
+          <p class="text-center text-danger"><b>No se encontraron productos asociados</b></p>
+          <button class="btn btn-secondary" onclick="volverUsuario(${usuarioId})">🔙 Volver</button>
+        `;
+          } else {
+            throw new Error("Error en la API de productos");
+          }
+          return;
+        }
+
+        // Si la respuesta fue 200, pintamos los productos
+        const productos = await res.json();
+
+        document.getElementById("contenedor-derecho").innerHTML = `
+      <h4> Productos ${user.Nombre} </h4>
+      <table class="table table-bordered">
+        <thead>
+          <tr>
+            <th>Categoría</th>
+            <th>Nombre</th>                
+            <th>Presentación</th>
+            <th>Precio</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${productos.slice().reverse().map(p => `
+            <tr>
+              <td>${p.categoria}</td>
+              <td>${p.nombre}</td>                 
+              <td>${p.presentacion}</td>
+              <td>$${p.precio}</td>
+              <td>
+                <button class="btn btn-warning btn-sm" onclick="editarProducto(${p.proveedor_id}, ${usuarioId})">✏</button>
+                <button class="btn btn-danger btn-sm" onclick="borrarProducto(${p.id}, ${usuarioId})">🗑</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <button class="btn btn-secondary" onclick="volverUsuario(${usuarioId})">🔙 Volver</button>
+    `;
+      } catch (error) {
+        console.error("Error cargando productos:", error);
+        document.getElementById("contenedor-derecho").innerHTML = `
+      <p class="text-danger text-center"><b>Error al cargar productos</b></p>
+      <button class="btn btn-secondary" onclick="volverUsuario(${usuarioId})">🔙 Volver</button>
+    `;
+      }
+    }
+
+
+    async function volverUsuario(id) {
+      const res = await fetch(`${API_URL}/${id}`);
+      const usuario = await res.json();
+      llenarFormulario(usuario, false, false);
+    }
+
+    // ---------------- EDITAR PRODUCTO PROVEEDOR----------------
+    async function editarProducto(idProducto, usuarioId) {
+      const res = await fetch(`${API_PRODUCTOS_PROVEEDOR}/proveedor/${idProducto}`);
+      let producto = await res.json();
+
+      // Si la API devuelve un array con 1 elemento, lo convertimos en objeto
+      if (Array.isArray(producto) && producto.length > 0) {
+        producto = producto[0];
+      };
+
+      document.getElementById("contenedor-derecho").innerHTML = `
+        <h4>✏ Editar Producto</h4>
+        <form id="form-producto">
+          <input type="hidden" id="idProducto" value="${producto.id}">
+          <input type="hidden" id="proveedor_id" value="${producto.proveedor_id}">
+
+          <div class="mb-3"><label class="form-label">Nombre</label>
+            <input type="text" id="nombre" class="form-control" value="${producto.nombre}">
+          </div>
+          <div class="mb-3"><label class="form-label">Categoría</label>
+            <input type="text" id="categoria" class="form-control" value="${producto.categoria}">
+          </div>
+          <div class="mb-3"><label class="form-label">Presentación</label>
+            <input type="text" id="presentacion" class="form-control" value="${producto.presentacion}">
+          </div>
+          <div class="mb-3"><label class="form-label">Precio</label>
+            <input type="number" id="precio" class="form-control" value="${producto.precio}">
+          </div>
+          <button type="button" class="btn btn-success" onclick="guardarProducto(${usuarioId})">💾 Guardar</button>
+          <button type="button" class="btn btn-secondary" onclick="verAlmacen('${producto.proveedor_id}', ${usuarioId})">🔙 Cancelar</button>
+        </form>
+      `;
+    }
+
+    async function guardarProducto(usuarioId) {
+      const idProducto = document.getElementById("idProducto").value;
+      const proveedorId = document.getElementById("proveedor_id").value;
+
+      const producto = {
+        nombre: document.getElementById("nombre").value,
+        categoria: document.getElementById("categoria").value,
+        presentacion: document.getElementById("presentacion").value,
+        precio: document.getElementById("precio").value,
+        proveedor_id: proveedorId
+      };
+
+      await fetch(`${API_PRODUCTOS_PROVEEDOR}/${idProducto}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(producto),
+      });
+
+      alert("Producto actualizado");
+
+      // Volvemos al almacén PROVEEDOR
+      const resUsuario = await fetch(`${API_URL}/${usuarioId}`);
+      const usuario = await resUsuario.json();
+      verAlmacen(usuario.Id_usuario, usuario.id);
+    }
+
+    // ---------------- BORRAR PRODUCTO PROVEEDOR ----------------
+    async function borrarProducto(idProducto, usuarioId) {
+      if (confirm("¿Seguro que deseas borrar este producto?")) {
+        await fetch(`${API_PRODUCTOS_PROVEEDOR}/${idProducto}`, { method: "DELETE" });
+
+        alert("Producto eliminado");
+
+        // Volvemos al almacén
+        const resUsuario = await fetch(`${API_URL}/${usuarioId}`);
+        const usuario = await resUsuario.json();
+        verAlmacen(usuario.Id_usuario, usuario.id);
+      }
+    }
+
+
+    // ---------------- VER PAGOS Cliente----------------
+    async function VerPagos(Id_usuario, id) {
+      try {
+        console.log("URL fetch pagos:", `${API_PAGOS}/cliente/${Id_usuario}`);
+
+        // Ahora sí usamos el parámetro de cliente
+        const res = await fetch(`${API_PAGOS}/cliente/${Id_usuario}`);
+        const usuario = await fetch(`${API_URL}/${id}`);
+        const pagos = await res.json();
+        const user = await usuario.json();
+
+        console.log("👉 Pagos recibidos:", pagos);
+
+         if (pagos.length === 0) {
+      document.getElementById("contenedor-derecho").innerHTML = `
+        <h4>Contratos de ${user.Nombre}</h4>
+        <p class="text-muted">No hay pagos asociados a este usuario.</p>
+        <button class="btn btn-secondary" onclick="verUsuario(${user.id})">🔙 Volver</button>
+      `;
+      return; }
+
+        document.getElementById("contenedor-derecho").innerHTML = `
+      <h4> Pagos de ${user.Nombre} </h4>
+      <table class="table table-bordered">
+        <thead>
+          <tr>
+            <th>Cliente</th>                
+            <th>Contrato</th>
+            <th>Fecha</th>
+            <th>Monto</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pagos.slice().reverse().map(p => `
+            <tr>
+              <td>${p.cliente}</td>
+              <td>${p.contrato}</td>
+              <td>${new Date(p.fecha).toLocaleDateString("es-CO")}</td>
+              <td>${p.monto}</td>
+              <td>${p.estado}</td>
+              <td>
+                <button class="btn btn-warning btn-sm" onclick="editarPago(${p.idpago}, ${Id_usuario})">✏</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <button class="btn btn-secondary" onclick="crearPago(${Id_usuario},${id})">Crear pago</button>
+      <button class="btn btn-secondary" onclick="volverUsuario(${id},)">🔙 Volver</button>
+
+      
+    `;
+    //<button class="btn btn-secondary" onclick="crearPago(${Id_usuario},${id})">Crear pago</button>
+      } catch (error) {
+        console.error("Error cargando pagos:", error);
+      }
+    }
+
+    // Dummy temporal para evitar error al hacer clic en ✏
+    function editarPago(pagoId, usuarioId) {
+      alert("Aquí implementarías la edición del pago con ID " + pagoId);
+    }
+
+
+    async function crearPago(usuarioId, id) {
+      
+      try {
+
+
+        document.getElementById("contenedor-derecho").innerHTML = `
+          <h4>Crear Pago</h4>
+          <form id="form-pago">
+            <input type="hidden" id="cliente" value="${usuarioId}">
+
+          </div>
+          <div class="mb-3"><label class="form-label">Contrato</label>
+            <input type="text" id="contrato" class="form-control">
+          </div>
+          <div class="mb-3"><label class="form-label">Fecha</label>
+            <input type="date" id="fecha" class="form-control" value="${new Date().toISOString().split('T')[0]}">
+          </div>
+          <div class="mb-3"><label class="form-label">Monto</label>
+            <input type="number" id="monto" class="form-control">
+          </div>
+          <button type="button" class="btn btn-success" onclick="guardarPago()">💾 Guardar</button>
+          <button type="button" class="btn btn-info" onclick="VerPagos('${usuarioId}, ${id}')">🔙 Cancelar</button>
+        </form>
+
+        `;
+
+
+      }
+      catch (error) {
+        console.error("Error mostrando formulario de pago:", error);
+      }
+    }
+    
+
+      async function guardarPago() {
+        const pago = {
+          cliente: document.getElementById("cliente").value,
+          contrato: document.getElementById("contrato").value,
+          fecha: document.getElementById("fecha").value,
+          monto: document.getElementById("monto").value,
+          
+
+        };
+        alert("Pago a crear: " + JSON.stringify(pago));
+
+        await fetch(`${API_PAGOS}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pago)
+        });
+
+        alert("Pago creado con éxito");
+        cargarUsuarios();
+        document.getElementById("contenedor-derecho").innerHTML = "<h4>📄 Información del Usuario</h4>";
+      }
+
+      // ----------- CONTRATOS -----------
+    async function verContratos(clienteId,id) {
+      try {
+        const usuario = await fetch(`${API_URL}/${id}`);
+        const user = await usuario.json();
+        const res = await fetch(`${API_CONTRATOS}`);
+        const contratos = await res.json();
+        console.log(contratos);
+        const contratosCliente = contratos.filter(c => c.Proveedor_id === clienteId || c.Cliente_id === clienteId);
+
+
+         if (contratosCliente.length === 0) {
+      document.getElementById("contenedor-derecho").innerHTML = `
+        <h4>Contratos de ${user.Nombre}</h4>
+        <p class="text-muted">No hay contratos asociados a este usuario.</p>
+        <button class="btn btn-secondary" onclick="verUsuario(${user.id})">🔙 Volver</button>
+      `;
+      return; }
+
+
+        document.getElementById("contenedor-derecho").innerHTML = `
+          <h4>Contratos de ${user.Nombre}</h4>
+          <table class="table table-bordered">
+            <thead>
+              <tr>
+                <th>Radicado</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Fecha</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${contratosCliente.slice().reverse().map(c => `
+                <tr>
+                  <td>${c.radicado}</td>
+                  <td>$${c.montoTotal}</td>
+                  <td>${c.estado}</td>
+                  <td>${new Date(c.fechaCreacion).toLocaleDateString("es-CO")}</td>
+                 <td>
+                  ${c.estado === "APROBADO"
+                              ? `<button class="btn btn-success btn-sm" onclick="verContrato(${c.id}, ${clienteId})">Pagar</button>`
+                              : `<button class="btn btn-info btn-sm" onclick="verContrato(${c.id}, ${clienteId})">Ver Detalles</button>`
+                          }
+                              
+                </td>
+
+                </tr>
+              `).join("")}
+              <button class="btn btn-secondary" onclick="verUsuario(${user.id},)">🔙 Volver</button>
+            </tbody>
+          </table>
+          
+        `;
+      } catch (error) {
+        console.error("Error cargando contratos:", error);
+      }
+    }
+
+    async function cancelarContrato(contratoId, clienteId) {
+      if (!confirm("¿Seguro que quieres cancelar este contrato?")) return;
+
+      try {
+        const res = await fetch(`${API_CONTRATOS}/${contratoId}/cancelar`, {
+          method: "PUT"
+        });
+        const data = await res.json();
+        alert(data.message || "Contrato cancelado");
+        verContratos(clienteId);
+      } catch (error) {
+        console.error("Error cancelando contrato:", error);
+      }
+    }
+    // --------------------- Ver el Contrato ---------------------
+    async function verContrato(contratoId, clienteId) {
+      console.log("Ver contrato:", contratoId, clienteId);
+  try {
+    // 1. Traer contrato
+    const res = await fetch(`${API_CONTRATOS}/${contratoId}`);
+    const contrato = await res.json();
+
+    // 2. Traer productos asociados al contrato
+    const resProd = await fetch(`${API_CONTRATOS}/productos/${contratoId}`);
+    const productosContrato = await resProd.json();
+    
+
+    // 3. Traer info del proveedor
+    const resProv = await fetch(`${API_URL}/id_usuario/${contrato.Proveedor_id}`);
+    const proveedor = await resProv.json();
+
+    // 4. Consultar cada producto de la API
+    const productosDetallados = [];
+for (let p of productosContrato) {
+  const resProducto = await fetch(`${API_PRODUCTOS_PROVEEDOR}/producto/${p.productoId}`);
+  const productoInfo = await resProducto.json();
+  console.log("API producto crudo:", productoInfo);
+
+
+  // si la API devuelve un array
+  const info = Array.isArray(productoInfo) ? productoInfo[0] : productoInfo;
+
+  productosDetallados.push({
+    ...p,
+    nombre: info?.nombre || "Desconocido",
+    presentacion: info?.presentacion || ""
+  });
+}
+
+    // 5. Calcular total
+    const total = contrato.montoTotal;
+    console.log("productos detallados",productosDetallados);
+
+    let botonesHTML = "";
+if (contrato.estado === "APROBADO") {
+    botonesHTML = `
+        
+        <button type="button" class="btn btn-success" onclick="Pagar(${contratoId})">Pagar</button>
+    `}; if (contrato.estado === "PENDIENTE") {
+    botonesHTML = `
+        <button type="button" class="btn btn-danger" onclick="cancelarContrato(${contratoId}, ${clienteId})">Cancelar Contrato</button>
+    `};
+    
+
+    // 6. Renderizar factura
+    document.getElementById("contenedor-derecho").innerHTML = `
+      <div class="card shadow p-3">
+        <h4 class="text-center mb-4">🧾 Factura de Compra</h4>
+
+        <div class="mb-3">
+          <strong>Radicado:</strong> ${contrato.radicado} <br>
+          <strong>Proveedor:</strong> ${proveedor.Nombre} <br>
+          <strong>Fecha:</strong> ${new Date(contrato.fechaCreacion).toLocaleDateString("es-CO")} <br>
+          <strong>Método de Pago:</strong> ${contrato.metodoPago} <br>
+          <strong>Estado:</strong> ${contrato.estado}
+        </div>
+
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Cantidad</th>
+              <th>Unidad</th>
+              <th></th>
+              <th class="content-end">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${productosDetallados.map(p => `
+              <tr>
+                <td>${p.nombre}</td>
+                <td>${p.cantidad}</td>
+                <td>${p.presentacion}</td>
+                <td></td>
+                <td class="content-end">$${Number(p.subtotal).toLocaleString("es-CO")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="4" class="text-end">Total</th>
+              <th>$${total.toLocaleString("es-CO")}</th>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="d-flex gap-2 justify-content-end">
+          ${botonesHTML}
+          <button type="button" class="btn btn-secondary" onclick="verContratos(${contrato.Proveedor_id}, ${clienteId})">⬅ Volver</button>
+        </div>
+      </div>
+    `;
+
+    
+  } catch (error) {
+    console.error("Error cargando contrato:", error);
+  }
+}
+
+    
+
+    
+
+
+
+
+
+
+
+
+  </script>
+</body>
+
+</html>

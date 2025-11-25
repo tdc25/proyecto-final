@@ -1,0 +1,206 @@
+version: "3.9"
+
+networks:
+  abastoya:
+    driver: bridge
+
+
+services:
+  db_usuarios:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: 121212
+      MYSQL_DATABASE: abastoya_usuarios
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    networks:
+      - abastoya
+  
+  db_contratos:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: 121212
+      MYSQL_DATABASE: abastoya_contratos
+    volumes:
+      - dbcontratosdata:/var/lib/mysql
+      - ./db/04-contratos.sql:/docker-entrypoint-initdb.d/04-contratos.sql:ro
+    networks:
+      - abastoya
+
+  db_productos:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: 121212
+      MYSQL_DATABASE: abastoya_productos
+    volumes:
+      - dbproductosdata:/var/lib/mysql
+      - ./db/02-productos.sql:/docker-entrypoint-initdb.d/02-productos.sql:ro
+    networks:
+      - abastoya
+
+  db_entregas:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: 121212
+      MYSQL_DATABASE: abastoya_entregas
+    volumes:
+      - dbentregasdata:/var/lib/mysql
+      - ./db/03-entregas.sql:/docker-entrypoint-initdb.d/03-entregas.sql:ro
+    networks:
+      - abastoya
+
+  db_pagos:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: 121212
+      MYSQL_DATABASE: abastoya_pagos
+    volumes:
+      - dbpagosdata:/var/lib/mysql
+      - ./db/05-pagos.sql:/docker-entrypoint-initdb.d/05-pagos.sql:ro
+    networks:
+      - abastoya
+  
+
+  usuarios:
+    build: ./Capasback/usuarios
+    environment:
+      DB_HOST: db_usuarios
+      DB_USER: root
+      DB_PASSWORD: 121212
+      DB_NAME: abastoya_usuarios
+      DB_PORT: "3306"
+      NODE_ENV: production
+      PORT: "3001"
+    depends_on:
+      - db_usuarios
+    networks:
+      - abastoya
+    ports:
+      - "3001:3001"
+
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheusdata:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - abastoya
+
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana2
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - abastoya
+    volumes:
+      - grafanadata:/var/lib/grafana
+
+  haproxy:
+    image: haproxy:2.9
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "8080:80"
+      - "8404:8404"
+    depends_on:
+      - usuarios
+    networks:
+      - abastoya
+
+  frontend:
+    build: ../stack-front/Capasfront
+    networks:
+      - abastoya
+    ports:
+      - "3007:80"
+
+  productos:
+    build: ./capasback/productos
+    environment:
+      DB_HOST: db_productos
+      DB_USER: root
+      DB_PASSWORD: 121212
+      DB_NAME: abastoya_productos
+      DB_PORT: "3306"
+      NODE_ENV: production
+      PORT: "3008"
+    depends_on:
+      - db_productos
+    networks:
+      - abastoya
+    ports:
+      - "3008:3008"
+
+  
+
+  contratos:
+    build: ./capasback/contratos
+    environment:
+      DB_HOST: db_contratos
+      DB_USER: root
+      DB_PASSWORD: 121212
+      DB_NAME: abastoya_contratos
+      DB_PORT: "3306"
+      NODE_ENV: production
+      PORT: "3002"
+    depends_on:
+      - db_contratos
+    networks:
+      - abastoya
+    ports:
+      - "3002:3002"
+
+
+  entregas:
+    build: ./capasback/entregas
+    environment:
+      DB_HOST: db_entregas
+      DB_USER: root
+      DB_PASSWORD: 121212
+      DB_NAME: abastoya_entregas
+      DB_PORT: "3306"
+      NODE_ENV: production
+      PORT: "3005"
+    depends_on:
+      - db_productos
+    networks:
+      - abastoya
+    ports:
+      - "3005:3005"
+
+
+  pagos:
+    build: ./capasback/pagos
+    environment:
+      DB_HOST: db_pagos
+      DB_USER: root
+      DB_PASSWORD: 121212
+      DB_NAME: abastoya_pagos
+      DB_PORT: "3306"
+      NODE_ENV: production
+      PORT: "3004"
+    depends_on:
+      - db_productos
+    networks:
+      - abastoya
+    ports:
+      - "3004:3004"
+
+volumes:
+  dbproductosdata:
+  dbcontratosdata:
+  dbentregasdata:
+  dbpagosdata:
+  dbdata:
+  grafanadata:
+  prometheusdata:
+
+  
